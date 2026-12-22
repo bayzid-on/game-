@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="bn-Latn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ghuri Katakati </title>
+<meta name="claude:search" content="Ghuri Katakati is a kite-cutting arcade game in Banglish. Steer your kite by touch or mouse, cut rival strings and dodge rival kites and crows. It has a bright sky look.">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#8fd0ee}
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer}
+</style>
+</head>
+<body>
+<canvas id="c" tabindex="0" aria-label="Ghuri Katakati game"></canvas>
+<script>
+const c=document.getElementById('c'),g=c.getContext('2d');
+let W,H,me,foes,crows,bits,score,lives,t,safe,state='start',best=0,aim,keys={},combo,last=0,spawn;
+try{best=+localStorage.getItem('ghuriBest')||0}catch(e){}
+function size(){const d=devicePixelRatio||1;W=c.clientWidth;H=c.clientHeight;c.width=W*d;c.height=H*d;g.setTransform(d,0,0,d,0,0)}
+addEventListener('resize',size);size();
+const rnd=(a,b)=>a+Math.random()*(b-a);
+function reset(){me={x:W/2,y:H*.6};aim={...me};foes=[];crows=[];bits=[];score=0;lives=3;t=0;safe=1.5;combo=0;spawn=0;state='play'}
+function point(e){const r=c.getBoundingClientRect();aim={x:e.clientX-r.left,y:e.clientY-r.top-(e.pointerType==='touch'?60:0)}}
+c.addEventListener('pointerdown',e=>{if(state!=='play'&&performance.now()-last>600)reset();point(e)});
+c.addEventListener('pointermove',point);
+addEventListener('keydown',e=>{keys[e.key]=1;if(state!=='play'&&(e.key===' '||e.key==='Enter'))reset();if(e.key.startsWith('Arrow'))e.preventDefault()});
+addEventListener('keyup',e=>keys[e.key]=0);
+function dist(p,a,b){const x=b.x-a.x,y=b.y-a.y,k=Math.max(0,Math.min(1,((p.x-a.x)*x+(p.y-a.y)*y)/(x*x+y*y||1)));return Math.hypot(p.x-a.x-x*k,p.y-a.y-y*k)}
+function hurt(){if(safe>0)return;lives--;safe=1.8;combo=0;if(!lives){state='over';last=performance.now();if(score>best){best=score;try{localStorage.setItem('ghuriBest',best)}catch(e){}}}}
+function update(dt){
+ t+=dt;safe-=dt;spawn-=dt;
+ aim.x=Math.max(15,Math.min(W-15,aim.x+((keys.ArrowRight||0)-(keys.ArrowLeft||0))*380*dt));
+ aim.y=Math.max(70,Math.min(H-60,aim.y+((keys.ArrowDown||0)-(keys.ArrowUp||0))*380*dt));
+ me.x+=(aim.x-me.x)*Math.min(1,dt*7);me.y+=(aim.y-me.y)*Math.min(1,dt*7);
+ if(spawn<=0&&foes.length<Math.min(5,2+t/25)){
+  const s=Math.random()<.5?1:-1;
+  foes.push({x:s>0?-30:W+30,y:rnd(90,H*.55),vx:s*rnd(45,80+t),p:rnd(0,6),hx:rnd(.1,.9)*W,col:['#e8432e','#7b3fb5','#f08a00','#0f8a5f'][Math.random()*4|0]});spawn=1}
+ if(t>12&&Math.random()<dt*Math.min(.6,t/120)){const s=Math.random()<.5?1:-1;crows.push({x:s>0?-20:W+20,y:rnd(80,H*.8),vx:s*rnd(130,220)})}
+ for(const f of foes){
+  f.x+=f.vx*dt;f.y+=Math.sin(t*2+f.p)*40*dt;
+  if(f.cut){f.y+=90*dt;continue}
+  if(Math.hypot(f.x-me.x,f.y-me.y)<38)hurt();
+  else if(f.x>0&&f.x<W&&dist(me,f,{x:f.hx,y:H})<14){f.cut=1;combo++;score+=combo;bits.push({x:me.x,y:me.y,a:1,s:'Bhokatta! +'+combo})}
+ }
+ foes=foes.filter(f=>f.x>-60&&f.x<W+60&&f.y<H+40);
+ for(const k of crows){k.x+=k.vx*dt;if(Math.hypot(k.x-me.x,k.y-me.y)<28)hurt()}
+ crows=crows.filter(k=>k.x>-40&&k.x<W+40);
+ for(const b of bits){b.y-=40*dt;b.a-=dt}
+ bits=bits.filter(b=>b.a>0);
+}
+function line(x1,y1,x2,y2,col){g.strokeStyle=col;g.lineWidth=1.5;g.beginPath();g.moveTo(x1,y1);g.lineTo(x2,y2);g.stroke()}
+function kite(x,y,r,col,a){g.save();g.translate(x,y);g.rotate(a);g.fillStyle=col;g.beginPath();g.moveTo(0,-r);g.lineTo(r,0);g.lineTo(0,r);g.lineTo(-r,0);g.fill();g.beginPath();g.moveTo(0,r*.8);g.lineTo(r*.4,r*1.5);g.lineTo(-r*.4,r*1.5);g.fill();line(0,-r,0,r,'#fff');g.beginPath();g.moveTo(-r,0);g.quadraticCurveTo(0,-r,r,0);g.stroke();g.restore()}
+function text(s,y,n,col){g.fillStyle=col||'#10314a';g.font='800 '+n+'px system-ui,sans-serif';g.textAlign='center';g.fillText(s,W/2,y,W-24)}
+function draw(){
+ g.fillStyle='#8fd0ee';g.fillRect(0,0,W,H);
+ g.fillStyle='#2f5d50';for(let x=0,i=0;x<W;x+=46,i++){const h=30+(i*37%45);g.fillRect(x,H-h,42,h)}
+ if(state!=='start'){
+  for(const f of foes){if(!f.cut)line(f.x,f.y,f.hx,H,'#ffffff');kite(f.x,f.y,24,f.col,f.cut?t*4:Math.sin(t*3+f.p)*.2)}
+  line(me.x,me.y,W/2,H,'#10314a');
+  if(safe<=0||(safe*10|0)%2)kite(me.x,me.y,28,'#ffd100',(aim.x-me.x)*.005);
+  g.fillStyle='#111';for(const k of crows){const w=Math.sin(t*14)*10;g.beginPath();g.moveTo(k.x-18,k.y-w);g.lineTo(k.x,k.y+5);g.lineTo(k.x+18,k.y-w);g.lineTo(k.x,k.y-4);g.fill()}
+  g.font='800 18px system-ui';g.fillStyle='#10314a';
+  g.textAlign='left';g.fillText('Score '+score,14,30);g.textAlign='right';g.fillText('Ghuri '+'◆'.repeat(lives),W-14,30);
+  for(const b of bits){g.globalAlpha=b.a;g.textAlign='center';g.fillText(b.s,b.x,b.y-30);g.globalAlpha=1}
+ }
+ if(state==='start'){
+  kite(W/2,H*.2,44,'#ffd100',.2);
+  text('Ghuri Katakati',H*.38,38);
+  text('Angul ba mouse diye ghuri urao',H*.48,17);
+  text('Onner SHUTA chhuye dile bhokatta!',H*.54,17);
+  text('Onner ghuri ar kaak theke banchao',H*.60,17);
+  text('Tap kore shuru koro',H*.72,22,'#a3200f');
+  text('Created by Bayzid ',H*.85,16);
+ }
+ if(state==='over'){
+  g.fillStyle='#fffd';g.fillRect(0,H*.28,W,H*.42);
+  text('Tomar ghuri kata porlo!',H*.39,26);
+  text('Score '+score+'   Best '+best,H*.50,22);
+  text('Abar khelte tap koro',H*.62,20,'#a3200f');
+ }
+}
+let prev=0;
+function loop(n){const dt=Math.min(.033,(n-prev)/1000);prev=n;if(state==='play')update(dt);draw();requestAnimationFrame(loop)}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
